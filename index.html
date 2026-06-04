@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modelado de Probabilidad Continua</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <script>
+    // Configuración de Tailwind con soporte para modo oscuro
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            primary: { 50:'#eff6ff', 100:'#dbeafe', 200:'#bfdbfe', 300:'#93c5fd', 400:'#60a5fa', 500:'#3b82f6', 600:'#2563eb', 700:'#1d4ed8', 800:'#1e40af', 900:'#1e3a8a' },
+            accent:  { 400:'#a78bfa', 500:'#8b5cf6', 600:'#7c3aed' }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Transiciones suaves globales */
+    * { transition: background-color 0.2s, border-color 0.2s, color 0.2s; }
+    .tab-active  { @apply bg-primary-600 text-white shadow-md; }
+    .tab-inactive { @apply bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-primary-50 dark:hover:bg-gray-700; }
+    /* Scrollbar personalizado */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #3b82f6; border-radius: 3px; }
+    /* Animación de fade para paneles */
+    .fade-in { animation: fadeIn 0.3s ease-in-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+
+<body class="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-100 min-h-screen font-sans">
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       BARRA SUPERIOR
+  ═══════════════════════════════════════════════════════════════ -->
+  <header class="bg-white dark:bg-gray-800 shadow-sm sticky top-0 z-50">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-primary-500 to-accent-500 flex items-center justify-center text-white font-bold text-lg select-none">P</div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">Probabilidad Continua</h1>
+          <p class="text-xs text-gray-500 dark:text-gray-400">Simulación y Modelado de Distribuciones</p>
+        </div>
+      </div>
+      <!-- Toggle modo oscuro -->
+      <button id="darkToggle" onclick="toggleDark()"
+        class="p-2 rounded-lg border border-gray-200 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-600 dark:text-gray-300 text-sm font-medium flex items-center gap-2">
+        <span id="darkIcon">🌙</span>
+        <span id="darkLabel" class="hidden sm:inline">Modo oscuro</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       PESTAÑAS PRINCIPALES
+  ═══════════════════════════════════════════════════════════════ -->
+  <div class="max-w-7xl mx-auto px-4 mt-6">
+    <div class="flex gap-2 mb-6">
+      <button id="tab-sim" onclick="switchMainTab('sim')"
+        class="flex-1 sm:flex-none px-6 py-3 rounded-xl font-semibold text-sm border border-transparent transition-all duration-200 tab-active">
+        📊 Modo Simulación (C8)
+      </button>
+      <button id="tab-mod" onclick="switchMainTab('mod')"
+        class="flex-1 sm:flex-none px-6 py-3 rounded-xl font-semibold text-sm border border-gray-200 dark:border-gray-600 transition-all duration-200 tab-inactive">
+        🔬 Modo Modelado (C9)
+      </button>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         PANEL: MODO SIMULACIÓN
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="panel-sim" class="fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Columna izquierda: controles -->
+        <div class="lg:col-span-1 flex flex-col gap-4">
+
+          <!-- Selector de distribución -->
+          <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700">
+            <h2 class="font-bold text-base mb-3 text-primary-700 dark:text-primary-300">Distribución</h2>
+            <select id="simDist" onchange="onSimDistChange()"
+              class="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+              <option value="uniform">Uniforme</option>
+              <option value="triangular">Triangular</option>
+              <option value="linear">Lineal (Creciente/Decreciente)</option>
+              <option value="piecewise">Por Partes (Piecewise)</option>
+              <option value="normal">Normal</option>
+            </select>
+          </div>
+
+          <!-- Parámetros dinámicos -->
+          <div id="simParams" class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700">
+            <h2 class="font-bold text-base mb-3 text-primary-700 dark:text-primary-300">Parámetros</h2>
+            <div id="simParamsContent"></div>
+          </div>
+
+          <!-- Cálculo de probabilidades -->
+          <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700">
+            <h2 class="font-bold text-base mb-3 text-primary-700 dark:text-primary-300">Cálculo de Probabilidades</h2>
+
+            <div class="mb-3">
+              <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Tipo de probabilidad</label>
+              <select id="simProbType" onchange="renderSimChart()"
+                class="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+                <option value="less">P(X &lt; X₁)</option>
+                <option value="greater">P(X &gt; X₁)</option>
+                <option value="between">P(X₁ &lt; X &lt; X₂)</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">X₁</label>
+                <input type="number" id="simX1" value="0" step="any" oninput="renderSimChart()"
+                  class="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400" />
+              </div>
+              <div id="simX2Wrapper">
+                <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">X₂</label>
+                <input type="number" id="simX2" value="1" step="any" oninput="renderSimChart()"
+                  class="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400" />
+              </div>
+            </div>
+
+            <!-- Resultado -->
+            <div id="simResult" class="mt-4 p-3 rounded-xl bg-primary-50 dark:bg-primary-900/30 border border-primary-200 dark:border-primary-700 text-center hidden">
+              <p class="text-xs text-primary-600 dark:text-primary-300 font-medium mb-1" id="simResultLabel"></p>
+              <p class="text-3xl font-bold text-primary-700 dark:text-primary-200" id="simResultValue"></p>
+            </div>
+          </div>
+
+          <!-- Botón calcular -->
+          <button onclick="renderSimChart()"
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-primary-500 to-accent-500 text-white font-bold text-sm shadow hover:shadow-md hover:from-primary-600 hover:to-accent-600 active:scale-95 transition-all">
+            ▶ Calcular y Graficar
+          </button>
+        </div>
+
+        <!-- Columna derecha: gráfico -->
+        <div class="lg:col-span-2 bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700 flex flex-col">
+          <h2 class="font-bold text-base mb-4 text-primary-700 dark:text-primary-300">Gráfico de Densidad de Probabilidad (PDF)</h2>
+          <div class="relative flex-1 min-h-[340px]">
+            <canvas id="simChart"></canvas>
+          </div>
+          <!-- Info de la distribución -->
+          <div id="simInfo" class="mt-4 p-3 rounded-xl bg-gray-50 dark:bg-gray-700/50 text-xs text-gray-600 dark:text-gray-300 leading-relaxed hidden"></div>
+        </div>
+      </div>
+    </div><!-- /panel-sim -->
+
+    <!-- ═══════════════════════════════════════════════════════════
+         PANEL: MODO MODELADO
+    ═══════════════════════════════════════════════════════════ -->
+    <div id="panel-mod" class="hidden fade-in">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+        <!-- Columna izquierda: controles -->
+        <div class="lg:col-span-1 flex flex-col gap-4">
+
+          <!-- Entrada de datos -->
+          <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700">
+            <h2 class="font-bold text-base mb-3 text-primary-700 dark:text-primary-300">Datos de Entrada</h2>
+            <textarea id="modData" rows="5" placeholder="Ingresa datos separados por comas&#10;Ej: 1.2, 3.4, 2.1, 5.6, 4.3, ..."
+              class="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400 resize-none font-mono"></textarea>
+            <div class="mt-2 flex items-center gap-2">
+              <label class="flex-1 cursor-pointer">
+                <span class="block text-xs text-primary-600 dark:text-primary-400 font-medium hover:underline">📂 Cargar CSV</span>
+                <input type="file" id="modCSV" accept=".csv,.txt" onchange="loadCSV()" class="hidden" />
+              </label>
+              <span id="modDataCount" class="text-xs text-gray-400"></span>
+            </div>
+          </div>
+
+          <!-- Selector de distribución -->
+          <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700">
+            <h2 class="font-bold text-base mb-3 text-primary-700 dark:text-primary-300">Distribución a Ajustar</h2>
+            <select id="modDist"
+              class="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+              <option value="normal">Normal</option>
+              <option value="uniform">Uniforme</option>
+              <option value="triangular">Triangular</option>
+              <option value="linear">Lineal</option>
+              <option value="piecewise">Por Partes</option>
+            </select>
+          </div>
+
+          <!-- Número de bins -->
+          <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700">
+            <h2 class="font-bold text-base mb-3 text-primary-700 dark:text-primary-300">Opciones del Histograma</h2>
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Número de clases (bins): <span id="binsLabel">10</span></label>
+            <input type="range" id="modBins" min="3" max="30" value="10" oninput="document.getElementById('binsLabel').textContent=this.value"
+              class="w-full accent-primary-500" />
+          </div>
+
+          <!-- Botón ajustar -->
+          <button onclick="fitDistribution()"
+            class="w-full py-3 rounded-xl bg-gradient-to-r from-primary-500 to-accent-500 text-white font-bold text-sm shadow hover:shadow-md hover:from-primary-600 hover:to-accent-600 active:scale-95 transition-all">
+            🔬 Ajustar Distribución
+          </button>
+
+          <!-- Parámetros estimados -->
+          <div id="modParams" class="hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700">
+            <h2 class="font-bold text-base mb-3 text-primary-700 dark:text-primary-300">Parámetros Estimados</h2>
+            <div id="modParamsContent" class="text-sm space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- Columna derecha: gráfico + interpretación -->
+        <div class="lg:col-span-2 flex flex-col gap-4">
+          <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700 flex flex-col">
+            <h2 class="font-bold text-base mb-4 text-primary-700 dark:text-primary-300">Histograma Empírico + PDF Ajustada</h2>
+            <div class="relative flex-1 min-h-[340px]">
+              <canvas id="modChart"></canvas>
+            </div>
+          </div>
+          <!-- Interpretación automática -->
+          <div id="modInterpretation" class="hidden bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-5 border border-gray-100 dark:border-gray-700">
+            <h2 class="font-bold text-base mb-2 text-primary-700 dark:text-primary-300">📝 Interpretación Estadística</h2>
+            <div id="modInterpretationContent" class="text-sm leading-relaxed text-gray-700 dark:text-gray-300"></div>
+          </div>
+        </div>
+      </div>
+    </div><!-- /panel-mod -->
+
+    <div class="h-10"></div>
+  </div><!-- /max-w-7xl -->
+
+  <!-- ═══════════════════════════════════════════════════════════════
+       JAVASCRIPT PRINCIPAL
+  ═══════════════════════════════════════════════════════════════ -->
+  <script>
+  // ─────────────────────────────────────────────────────────────────
+  // UTILIDADES GLOBALES
+  // ─────────────────────────────────────────────────────────────────
+
+  /** Referencia al chart activo de simulación */
+  let simChartInstance = null;
+  /** Referencia al chart activo de modelado */
+  let modChartInstance = null;
+
+  /** Destruye un chart existente de forma segura */
+  function destroyChart(instance) {
+    if (instance) { try { instance.destroy(); } catch(e) {} }
+    return null;
+  }
+
+  /** Genera N puntos equidistantes entre a y b */
+  function linspace(a, b, n = 300) {
+    const step = (b - a) / (n - 1);
+    return Array.from({ length: n }, (_, i) => a + i * step);
+  }
+
+  /** Función de error (erf) aproximada – necesaria para CDF Normal */
+  function erf(x) {
+    const t = 1 / (1 + 0.3275911 * Math.abs(x));
+    const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+    const result = 1 - poly * Math.exp(-x * x);
+    return x >= 0 ? result : -result;
+  }
+
+  /** CDF de la distribución Normal estándar */
+  function normalCDF(x, mu, sigma) {
+    return 0.5 * (1 + erf((x - mu) / (sigma * Math.sqrt(2))));
+  }
+
+  /** PDF de la distribución Normal */
+  function normalPDF(x, mu, sigma) {
+    return (1 / (sigma * Math.sqrt(2 * Math.PI))) * Math.exp(-0.5 * ((x - mu) / sigma) ** 2);
+  }
+
+  /** Integración numérica por la regla del trapecio */
+  function trapezoidalIntegral(xs, ys) {
+    let sum = 0;
+    for (let i = 1; i < xs.length; i++) {
+      sum += 0.5 * (ys[i - 1] + ys[i]) * (xs[i] - xs[i - 1]);
+    }
+    return sum;
+  }
+
+  /** Integra la PDF entre x1 y x2 usando la regla del trapecio con 500 puntos */
+  function integratePDF(pdfFn, x1, x2, n = 500) {
+    const xs = linspace(x1, x2, n);
+    const ys = xs.map(pdfFn);
+    return trapezoidalIntegral(xs, ys);
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // MODO OSCURO
+  // ─────────────────────────────────────────────────────────────────
+  function toggleDark() {
+    document.documentElement.classList.toggle('dark');
+    const isDark = document.documentElement.classList.contains('dark');
+    document.getElementById('darkIcon').textContent  = isDark ? '☀️' : '🌙';
+    document.getElementById('darkLabel').textContent = isDark ? 'Modo claro' : 'Modo oscuro';
+    // Re-renderizar gráficos con colores actualizados
+    renderSimChart();
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // NAVEGACIÓN ENTRE PESTAÑAS PRINCIPALES
+  // ─────────────────────────────────────────────────────────────────
+  function switchMainTab(tab) {
+    const panels = ['sim', 'mod'];
+    panels.forEach(p => {
+      document.getElementById('panel-' + p).classList.toggle('hidden', p !== tab);
+      const btn = document.getElementById('tab-' + p);
+      if (p === tab) {
+        btn.classList.remove('tab-inactive'); btn.classList.add('tab-active');
+        btn.classList.remove('border-gray-200', 'dark:border-gray-600');
+        btn.classList.add('border-transparent');
+      } else {
+        btn.classList.add('tab-inactive'); btn.classList.remove('tab-active');
+        btn.classList.add('border-gray-200', 'dark:border-gray-600');
+        btn.classList.remove('border-transparent');
+      }
+    });
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // DISTRIBUCIONES: DEFINICIONES MATEMÁTICAS
+  // ─────────────────────────────────────────────────────────────────
+
+  /**
+   * Retorna { pdf, cdf, domain, info } para la distribución seleccionada
+   * con los parámetros actuales del formulario.
+   */
+  function getDistribution(distName, params) {
+    switch (distName) {
+
+      // ── UNIFORME ──────────────────────────────────────────────────
+      case 'uniform': {
+        const { a, b } = params;
+        if (b <= a) return null;
+        const height = 1 / (b - a);
+        return {
+          pdf: x => (x >= a && x <= b) ? height : 0,
+          cdf: x => x <= a ? 0 : x >= b ? 1 : (x - a) / (b - a),
+          domain: [a - 0.5 * (b - a), b + 0.5 * (b - a)],
+          info: `Uniforme U(${a}, ${b}) — Densidad constante = ${height.toFixed(4)} en [${a}, ${b}]. Media = ${((a+b)/2).toFixed(4)}, Varianza = ${(((b-a)**2)/12).toFixed(4)}.`
+        };
+      }
+
+      // ── TRIANGULAR ────────────────────────────────────────────────
+      case 'triangular': {
+        const { a, b, c } = params;
+        if (b <= a || c < a || c > b) return null;
+        return {
+          pdf: x => {
+            if (x < a || x > b) return 0;
+            if (x <= c) return 2 * (x - a) / ((b - a) * (c - a));
+            return 2 * (b - x) / ((b - a) * (b - c));
+          },
+          cdf: x => {
+            if (x <= a) return 0;
+            if (x <= c) return (x - a) ** 2 / ((b - a) * (c - a));
+            if (x <= b) return 1 - (b - x) ** 2 / ((b - a) * (b - c));
+            return 1;
+          },
+          domain: [a - 0.2 * (b - a), b + 0.2 * (b - a)],
+          info: `Triangular T(${a}, ${b}, ${c}) — Moda en c = ${c}. Media = ${((a+b+c)/3).toFixed(4)}.`
+        };
+      }
+
+      // ── LINEAL ────────────────────────────────────────────────────
+      case 'linear': {
+        /**
+         * PDF lineal en [a, b]: f(x) = α + β·x
+         * Para que integre 1 en [a,b] y sea ≥ 0:
+         *   Si tipo = 'increasing': f(x) = 2(x-a)/(b-a)²  (crece de 0 a 2/(b-a))
+         *   Si tipo = 'decreasing': f(x) = 2(b-x)/(b-a)²  (decrece de 2/(b-a) a 0)
+         * Ambas integran exactamente 1 en [a,b].
+         */
+        const { a, b, linType } = params;
+        if (b <= a) return null;
+        const span = b - a;
+        if (linType === 'increasing') {
+          return {
+            pdf: x => (x < a || x > b) ? 0 : 2 * (x - a) / (span * span),
+            cdf: x => x <= a ? 0 : x >= b ? 1 : (x - a) ** 2 / (span * span),
+            domain: [a - 0.3 * span, b + 0.3 * span],
+            info: `Lineal Creciente en [${a}, ${b}] — f(x) = 2(x−${a})/${span.toFixed(2)}². Área total = 1 (garantizado). Media = ${(a + 2*span/3).toFixed(4)}.`
+          };
+        } else {
+          return {
+            pdf: x => (x < a || x > b) ? 0 : 2 * (b - x) / (span * span),
+            cdf: x => x <= a ? 0 : x >= b ? 1 : 1 - (b - x) ** 2 / (span * span),
+            domain: [a - 0.3 * span, b + 0.3 * span],
+            info: `Lineal Decreciente en [${a}, ${b}] — f(x) = 2(${b}−x)/${span.toFixed(2)}². Área total = 1 (garantizado). Media = ${(a + span/3).toFixed(4)}.`
+          };
+        }
+      }
+
+      // ── POR PARTES (PIECEWISE) ────────────────────────────────────
+      case 'piecewise': {
+        /**
+         * Dos intervalos: [a, m] y [m, b]
+         * En cada intervalo la PDF es lineal: f₁(x) = α₁ + β₁·x, f₂(x) = α₂ + β₂·x
+         * El usuario define las alturas en los extremos: h0 (en a), h1 (en m), h2 (en b).
+         * Normalizamos automáticamente para que el área total sea 1.
+         * Área₁ = (h0 + h1)/2 * (m - a)
+         * Área₂ = (h1 + h2)/2 * (b - m)
+         * Total = Área₁ + Área₂  → dividimos cada altura por Total.
+         */
+        const { a, m, b, h0, h1, h2 } = params;
+        if (m <= a || b <= m) return null;
+        const rawArea1 = (h0 + h1) / 2 * (m - a);
+        const rawArea2 = (h1 + h2) / 2 * (b - m);
+        const total = rawArea1 + rawArea2;
+        if (total <= 0) return null;
+        // Alturas normalizadas
+        const n0 = h0 / total, n1 = h1 / total, n2 = h2 / total;
+        return {
+          pdf: x => {
+            if (x < a || x > b) return 0;
+            if (x <= m) {
+              const t = (x - a) / (m - a);
+              return n0 + t * (n1 - n0);
+            } else {
+              const t = (x - m) / (b - m);
+              return n1 + t * (n2 - n1);
+            }
+          },
+          cdf: x => {
+            if (x <= a) return 0;
+            if (x >= b) return 1;
+            // Integral de la PDF lineal por tramos
+            const integrate1 = (from, to) => {
+              // f(x) = n0 + (n1-n0)*(x-a)/(m-a) en [a,m]
+              const slope = (n1 - n0) / (m - a);
+              const fa = n0 + slope * (from - a);
+              const fb = n0 + slope * (to - a);
+              return (fa + fb) / 2 * (to - from);
+            };
+            const integrate2 = (from, to) => {
+              // f(x) = n1 + (n2-n1)*(x-m)/(b-m) en [m,b]
+              const slope = (n2 - n1) / (b - m);
+              const fa = n1 + slope * (from - m);
+              const fb = n1 + slope * (to - m);
+              return (fa + fb) / 2 * (to - from);
+            };
+            if (x <= m) return integrate1(a, x);
+            return integrate1(a, m) + integrate2(m, x);
+          },
+          domain: [a - 0.2 * (b - a), b + 0.2 * (b - a)],
+          info: `Por Partes en [${a}, ${m}] ∪ [${m}, ${b}] — Alturas normalizadas: f(${a})=${n0.toFixed(3)}, f(${m})=${n1.toFixed(3)}, f(${b})=${n2.toFixed(3)}. Área total = 1 (normalizado automáticamente).`
+        };
+      }
+
+      // ── NORMAL ────────────────────────────────────────────────────
+      case 'normal': {
+        const { mu, sigma } = params;
+        if (sigma <= 0) return null;
+        const lo = mu - 4 * sigma, hi = mu + 4 * sigma;
+        return {
+          pdf: x => normalPDF(x, mu, sigma),
+          cdf: x => normalCDF(x, mu, sigma),
+          domain: [lo, hi],
+          info: `Normal N(μ=${mu}, σ=${sigma}) — 68% de los datos en [${(mu-sigma).toFixed(2)}, ${(mu+sigma).toFixed(2)}], 95% en [${(mu-2*sigma).toFixed(2)}, ${(mu+2*sigma).toFixed(2)}], 99.7% en [${(mu-3*sigma).toFixed(2)}, ${(mu+3*sigma).toFixed(2)}].`
+        };
+      }
+
+      default: return null;
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // MODO SIMULACIÓN: FORMULARIOS DE PARÁMETROS
+  // ─────────────────────────────────────────────────────────────────
+
+  /** Genera el HTML de los inputs de parámetros según la distribución */
+  function buildParamInputs(dist) {
+    const inp = (id, label, val, step = 'any') =>
+      `<div class="mb-3">
+        <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">${label}</label>
+        <input type="number" id="${id}" value="${val}" step="${step}" oninput="renderSimChart()"
+          class="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400" />
+      </div>`;
+
+    switch (dist) {
+      case 'uniform':
+        return inp('p_a', 'a — Límite inferior', 0) + inp('p_b', 'b — Límite superior', 4);
+      case 'triangular':
+        return inp('p_a', 'a — Límite inferior', 0) + inp('p_b', 'b — Límite superior', 6) + inp('p_c', 'c — Moda', 3);
+      case 'linear':
+        return inp('p_a', 'a — Límite inferior', 0) + inp('p_b', 'b — Límite superior', 4) +
+          `<div class="mb-3">
+            <label class="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Tipo</label>
+            <select id="p_linType" onchange="renderSimChart()"
+              class="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary-400">
+              <option value="increasing">Creciente</option>
+              <option value="decreasing">Decreciente</option>
+            </select>
+          </div>`;
+      case 'piecewise':
+        return inp('p_a', 'a — Inicio del 1er intervalo', 0) +
+               inp('p_m', 'm — Punto de corte', 3) +
+               inp('p_b', 'b — Fin del 2do intervalo', 6) +
+               `<p class="text-xs text-gray-500 dark:text-gray-400 mb-2">Alturas (se normalizan automáticamente):</p>` +
+               inp('p_h0', 'f(a) — Altura en a', 1, 0.01) +
+               inp('p_h1', 'f(m) — Altura en m', 2, 0.01) +
+               inp('p_h2', 'f(b) — Altura en b', 0.5, 0.01);
+      case 'normal':
+        return inp('p_mu', 'μ — Media', 0) + inp('p_sigma', 'σ — Desviación estándar', 1, 0.01);
+      default: return '';
+    }
+  }
+
+  /** Lee los parámetros actuales del formulario */
+  function readParams(dist) {
+    const num = id => parseFloat(document.getElementById(id)?.value ?? 0);
+    switch (dist) {
+      case 'uniform':    return { a: num('p_a'), b: num('p_b') };
+      case 'triangular': return { a: num('p_a'), b: num('p_b'), c: num('p_c') };
+      case 'linear':     return { a: num('p_a'), b: num('p_b'), linType: document.getElementById('p_linType')?.value ?? 'increasing' };
+      case 'piecewise':  return { a: num('p_a'), m: num('p_m'), b: num('p_b'), h0: num('p_h0'), h1: num('p_h1'), h2: num('p_h2') };
+      case 'normal':     return { mu: num('p_mu'), sigma: num('p_sigma') };
+      default: return {};
+    }
+  }
+
+  /** Se llama al cambiar la distribución en el selector */
+  function onSimDistChange() {
+    const dist = document.getElementById('simDist').value;
+    document.getElementById('simParamsContent').innerHTML = buildParamInputs(dist);
+    renderSimChart();
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // MODO SIMULACIÓN: RENDERIZADO DEL GRÁFICO
+  // ─────────────────────────────────────────────────────────────────
+
+  function renderSimChart() {
+    const dist   = document.getElementById('simDist').value;
+    // Guardar referencia a la distribución para uso en tension
+    const params = readParams(dist);
+    const distObj = getDistribution(dist, params);
+
+    const probType = document.getElementById('simProbType').value;
+    const x1 = parseFloat(document.getElementById('simX1').value);
+    const x2 = parseFloat(document.getElementById('simX2').value);
+
+    // Mostrar/ocultar X2
+    document.getElementById('simX2Wrapper').style.visibility = probType === 'between' ? 'visible' : 'hidden';
+
+    if (!distObj) {
+      document.getElementById('simInfo').classList.add('hidden');
+      document.getElementById('simResult').classList.add('hidden');
+      return;
+    }
+
+    const [domLo, domHi] = distObj.domain;
+    // Para distribuciones con discontinuidades (Uniforme, Por Partes) usamos más puntos
+    // en los bordes para que la línea sea correcta visualmente
+    let xs, ys;
+    if (dist === 'uniform') {
+      const { a, b } = params;
+      // Puntos extra justo antes y después de los bordes para simular escalones perfectos
+      xs = [domLo, a - 1e-9, a, b, b + 1e-9, domHi];
+      ys = xs.map(distObj.pdf);
+    } else if (dist === 'piecewise') {
+      const { a, m, b } = params;
+      const left  = linspace(a, m, 100);
+      const right = linspace(m, b, 100);
+      xs = [domLo, a - 1e-9, ...left, ...right, b + 1e-9, domHi];
+      ys = xs.map(distObj.pdf);
+    } else {
+      xs = linspace(domLo, domHi, 400);
+      ys = xs.map(distObj.pdf);
+    }
+
+    // ── Calcular probabilidad ──────────────────────────────────────
+    let prob = 0, label = '';
+    const clamp = v => Math.max(domLo, Math.min(domHi, v));
+
+    if (probType === 'less') {
+      prob = distObj.cdf(x1);
+      label = `P(X < ${x1})`;
+    } else if (probType === 'greater') {
+      prob = 1 - distObj.cdf(x1);
+      label = `P(X > ${x1})`;
+    } else {
+      const lo = Math.min(x1, x2), hi = Math.max(x1, x2);
+      prob = distObj.cdf(hi) - distObj.cdf(lo);
+      label = `P(${lo} < X < ${hi})`;
+    }
+    prob = Math.max(0, Math.min(1, prob));
+
+    // ── Construir datos del área sombreada ─────────────────────────
+    const shadeXs = [], shadeYs = [];
+    if (probType === 'less') {
+      const end = clamp(x1);
+      const pts = linspace(domLo, end, 200);
+      pts.forEach(x => { shadeXs.push(x); shadeYs.push(distObj.pdf(x)); });
+    } else if (probType === 'greater') {
+      const start = clamp(x1);
+      const pts = linspace(start, domHi, 200);
+      pts.forEach(x => { shadeXs.push(x); shadeYs.push(distObj.pdf(x)); });
+    } else {
+      const lo = clamp(Math.min(x1, x2)), hi = clamp(Math.max(x1, x2));
+      const pts = linspace(lo, hi, 200);
+      pts.forEach(x => { shadeXs.push(x); shadeYs.push(distObj.pdf(x)); });
+    }
+
+    // ── Colores según modo ─────────────────────────────────────────
+    const isDark = document.documentElement.classList.contains('dark');
+    const gridColor  = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+    const labelColor = isDark ? '#d1d5db' : '#374151';
+
+    // ── Destruir chart anterior y crear nuevo ──────────────────────
+    simChartInstance = destroyChart(simChartInstance);
+    const ctx = document.getElementById('simChart').getContext('2d');
+
+    simChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        datasets: [
+          {
+            // Curva PDF principal
+            label: 'f(x) — PDF',
+            data: xs.map((x, i) => ({ x, y: ys[i] })),
+            borderColor: '#3b82f6',
+            borderWidth: 2.5,
+            pointRadius: 0,
+            fill: false,
+            tension: dist === 'normal' || dist === 'triangular' ? 0.3 : 0,
+            order: 1
+          },
+          {
+            // Área sombreada
+            label: label,
+            data: shadeXs.map((x, i) => ({ x, y: shadeYs[i] })),
+            borderColor: 'rgba(139,92,246,0.7)',
+            borderWidth: 1.5,
+            backgroundColor: 'rgba(139,92,246,0.25)',
+            pointRadius: 0,
+            fill: 'origin',
+            tension: dist === 'normal' || dist === 'triangular' ? 0.3 : 0,
+            order: 2
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 300 },
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            labels: { color: labelColor, font: { size: 12 }, usePointStyle: true }
+          },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(5)}`
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            title: { display: true, text: 'x', color: labelColor },
+            grid: { color: gridColor },
+            ticks: { color: labelColor, maxTicksLimit: 10 }
+          },
+          y: {
+            title: { display: true, text: 'f(x)', color: labelColor },
+            grid: { color: gridColor },
+            ticks: { color: labelColor },
+            min: 0
+          }
+        }
+      }
+    });
+
+    // ── Mostrar resultado ──────────────────────────────────────────
+    const resultEl = document.getElementById('simResult');
+    resultEl.classList.remove('hidden');
+    document.getElementById('simResultLabel').textContent = label;
+    document.getElementById('simResultValue').textContent = prob.toFixed(6);
+
+    // ── Mostrar info de la distribución ───────────────────────────
+    const infoEl = document.getElementById('simInfo');
+    infoEl.textContent = distObj.info;
+    infoEl.classList.remove('hidden');
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // MODO MODELADO: CARGA DE CSV
+  // ─────────────────────────────────────────────────────────────────
+
+  function loadCSV() {
+    const file = document.getElementById('modCSV').files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+      // Extraer todos los números del archivo
+      const numbers = e.target.result.match(/-?\d+(\.\d+)?/g);
+      if (numbers) {
+        document.getElementById('modData').value = numbers.join(', ');
+        updateDataCount(numbers.length);
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  function updateDataCount(n) {
+    document.getElementById('modDataCount').textContent = `${n} datos`;
+  }
+
+  /** Parsea el textarea de datos y retorna un array de números */
+  function parseData() {
+    const raw = document.getElementById('modData').value;
+    const nums = raw.split(/[\s,;]+/).map(Number).filter(v => !isNaN(v) && isFinite(v));
+    updateDataCount(nums.length);
+    return nums;
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // MODO MODELADO: ESTADÍSTICAS DESCRIPTIVAS
+  // ─────────────────────────────────────────────────────────────────
+
+  function mean(data)     { return data.reduce((s, v) => s + v, 0) / data.length; }
+  function variance(data) { const m = mean(data); return data.reduce((s, v) => s + (v - m) ** 2, 0) / (data.length - 1); }
+  function stddev(data)   { return Math.sqrt(variance(data)); }
+  function dataMin(data)  { return Math.min(...data); }
+  function dataMax(data)  { return Math.max(...data); }
+
+  /** Calcula la asimetría (skewness) muestral */
+  function skewness(data) {
+    const m = mean(data), s = stddev(data), n = data.length;
+    if (s === 0) return 0;
+    return (n / ((n - 1) * (n - 2))) * data.reduce((sum, v) => sum + ((v - m) / s) ** 3, 0);
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // MODO MODELADO: ESTIMACIÓN DE PARÁMETROS
+  // ─────────────────────────────────────────────────────────────────
+
+  function estimateParams(dist, data) {
+    const mn = mean(data), sd = stddev(data);
+    const lo = dataMin(data), hi = dataMax(data);
+
+    switch (dist) {
+      case 'normal':
+        return { mu: mn, sigma: sd };
+      case 'uniform':
+        return { a: lo, b: hi };
+      case 'triangular': {
+        // Estimación por método de momentos: c = 3*mean - a - b
+        const c = Math.max(lo, Math.min(hi, 3 * mn - lo - hi));
+        return { a: lo, b: hi, c };
+      }
+      case 'linear': {
+        // Si skewness > 0 → creciente; si < 0 → decreciente
+        const sk = skewness(data);
+        return { a: lo, b: hi, linType: sk >= 0 ? 'increasing' : 'decreasing' };
+      }
+      case 'piecewise': {
+        // Dividir en dos mitades y estimar alturas proporcionales a la densidad
+        const mid = (lo + hi) / 2;
+        const left  = data.filter(v => v <= mid);
+        const right = data.filter(v => v >  mid);
+        const n = data.length;
+        // Densidades relativas en los extremos y punto medio
+        const dLeft  = left.length  / (n * (mid - lo));
+        const dRight = right.length / (n * (hi  - mid));
+        // Alturas proporcionales (se normalizan en getDistribution)
+        return { a: lo, m: mid, b: hi, h0: dLeft, h1: (dLeft + dRight) / 2, h2: dRight };
+      }
+      default: return {};
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // MODO MODELADO: HISTOGRAMA
+  // ─────────────────────────────────────────────────────────────────
+
+  /** Construye un histograma de frecuencias relativas */
+  function buildHistogram(data, bins) {
+    const lo = dataMin(data), hi = dataMax(data);
+    const width = (hi - lo) / bins;
+    const counts = new Array(bins).fill(0);
+    data.forEach(v => {
+      let idx = Math.floor((v - lo) / width);
+      if (idx >= bins) idx = bins - 1;
+      counts[idx]++;
+    });
+    const n = data.length;
+    // Frecuencia relativa / ancho de bin = densidad
+    const densities = counts.map(c => c / (n * width));
+    const centers   = Array.from({ length: bins }, (_, i) => lo + (i + 0.5) * width);
+    return { centers, densities, width, lo, hi };
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // MODO MODELADO: INTERPRETACIÓN AUTOMÁTICA
+  // ─────────────────────────────────────────────────────────────────
+
+  function generateInterpretation(dist, data, params, distObj) {
+    const n = data.length;
+    const mn = mean(data).toFixed(4);
+    const sd = stddev(data).toFixed(4);
+    const sk = skewness(data).toFixed(4);
+    const lo = dataMin(data).toFixed(4);
+    const hi = dataMax(data).toFixed(4);
+
+    // Bondad de ajuste simple: comparar media teórica con media muestral
+    let theoreticalMean = null;
+    switch (dist) {
+      case 'normal':     theoreticalMean = params.mu; break;
+      case 'uniform':    theoreticalMean = (params.a + params.b) / 2; break;
+      case 'triangular': theoreticalMean = (params.a + params.b + params.c) / 3; break;
+      case 'linear':     theoreticalMean = params.linType === 'increasing'
+                           ? params.a + 2 * (params.b - params.a) / 3
+                           : params.a + (params.b - params.a) / 3; break;
+      case 'piecewise':  theoreticalMean = (params.a + params.b) / 2; break;
+    }
+
+    const diffPct = theoreticalMean !== null
+      ? Math.abs((theoreticalMean - parseFloat(mn)) / (parseFloat(mn) || 1) * 100).toFixed(2)
+      : null;
+
+    const distNames = { normal:'Normal', uniform:'Uniforme', triangular:'Triangular', linear:'Lineal', piecewise:'Por Partes' };
+    const distName  = distNames[dist] || dist;
+
+    let html = `<p class="mb-2"><strong>Resumen de los datos:</strong> n = ${n}, media = ${mn}, desviación estándar = ${sd}, asimetría = ${sk}, rango = [${lo}, ${hi}].</p>`;
+
+    html += `<p class="mb-2"><strong>Distribución ajustada:</strong> ${distName}.</p>`;
+
+    if (diffPct !== null) {
+      const good = parseFloat(diffPct) < 10;
+      html += `<p class="mb-2">La media teórica de la distribución ajustada es <strong>${parseFloat(theoreticalMean).toFixed(4)}</strong>, 
+        mientras que la media muestral es <strong>${mn}</strong> (diferencia relativa: ${diffPct}%). 
+        ${good
+          ? '<span class="text-green-600 dark:text-green-400 font-medium">✔ El ajuste parece razonable en términos de media.</span>'
+          : '<span class="text-amber-600 dark:text-amber-400 font-medium">⚠ La diferencia en medias es notable; el ajuste podría no ser óptimo.</span>'
+        }</p>`;
+    }
+
+    // Comentarios específicos por distribución
+    switch (dist) {
+      case 'normal':
+        html += `<p class="mb-2">La distribución Normal es adecuada cuando los datos son aproximadamente simétricos (asimetría cercana a 0). 
+          ${Math.abs(parseFloat(sk)) < 0.5
+            ? 'La asimetría observada es baja, lo que <strong>favorece</strong> el uso de la distribución Normal.'
+            : 'La asimetría observada es considerable, lo que podría indicar que otra distribución es más apropiada.'
+          }</p>`;
+        break;
+      case 'uniform':
+        html += `<p class="mb-2">La distribución Uniforme asume que todos los valores en [${lo}, ${hi}] son igualmente probables. 
+          Es adecuada cuando no hay concentración de datos en ninguna región particular del rango.</p>`;
+        break;
+      case 'triangular':
+        html += `<p class="mb-2">La distribución Triangular es útil cuando se conocen los límites y la moda de los datos. 
+          La moda estimada por método de momentos es <strong>${params.c?.toFixed(4)}</strong>.</p>`;
+        break;
+      case 'linear':
+        html += `<p class="mb-2">La distribución Lineal ${params.linType === 'increasing' ? 'Creciente' : 'Decreciente'} fue seleccionada 
+          basándose en la asimetría de los datos (${sk}). 
+          ${parseFloat(sk) > 0 ? 'Una asimetría positiva sugiere mayor concentración hacia valores altos.' : 'Una asimetría negativa sugiere mayor concentración hacia valores bajos.'}</p>`;
+        break;
+      case 'piecewise':
+        html += `<p class="mb-2">La distribución Por Partes divide el rango en dos segmentos con densidades lineales distintas, 
+          lo que permite capturar cambios en la forma de la distribución. Las alturas han sido normalizadas automáticamente para garantizar que el área total sea 1.</p>`;
+        break;
+    }
+
+    html += `<p class="text-xs text-gray-500 dark:text-gray-400 mt-3 italic">Nota: Esta interpretación es automática y orientativa. Para un análisis riguroso se recomienda aplicar pruebas de bondad de ajuste formales (Kolmogorov-Smirnov, Chi-cuadrado, etc.).</p>`;
+
+    return html;
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // MODO MODELADO: AJUSTE Y RENDERIZADO
+  // ─────────────────────────────────────────────────────────────────
+
+  function fitDistribution() {
+    const data = parseData();
+    if (data.length < 3) {
+      alert('Por favor ingresa al menos 3 datos numéricos.');
+      return;
+    }
+
+    const dist   = document.getElementById('modDist').value;
+    const bins   = parseInt(document.getElementById('modBins').value);
+    const params = estimateParams(dist, data);
+    const distObj = getDistribution(dist, params);
+
+    if (!distObj) {
+      alert('No se pudo ajustar la distribución con los datos proporcionados.');
+      return;
+    }
+
+    // ── Mostrar parámetros estimados ───────────────────────────────
+    const paramsEl = document.getElementById('modParams');
+    paramsEl.classList.remove('hidden');
+    const paramNames = {
+      mu: 'μ (media)', sigma: 'σ (desv. estándar)', a: 'a (mínimo)', b: 'b (máximo)',
+      c: 'c (moda)', m: 'm (punto de corte)', h0: 'f(a)', h1: 'f(m)', h2: 'f(b)',
+      linType: 'Tipo'
+    };
+    document.getElementById('modParamsContent').innerHTML =
+      Object.entries(params).map(([k, v]) =>
+        `<div class="flex justify-between py-1 border-b border-gray-100 dark:border-gray-700 last:border-0">
+          <span class="text-gray-500 dark:text-gray-400">${paramNames[k] || k}</span>
+          <span class="font-mono font-semibold">${typeof v === 'number' ? v.toFixed(4) : v}</span>
+        </div>`
+      ).join('');
+
+    // ── Construir histograma ───────────────────────────────────────
+    const hist = buildHistogram(data, bins);
+
+    // ── Curva PDF teórica en el dominio de los datos ───────────────
+    const [domLo, domHi] = distObj.domain;
+    const pdfXs = linspace(Math.max(domLo, hist.lo - hist.width), Math.min(domHi, hist.hi + hist.width), 300);
+    const pdfYs = pdfXs.map(distObj.pdf);
+
+    // ── Colores ────────────────────────────────────────────────────
+    const isDark = document.documentElement.classList.contains('dark');
+    const gridColor  = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+    const labelColor = isDark ? '#d1d5db' : '#374151';
+
+    // ── Destruir chart anterior y crear nuevo ──────────────────────
+    modChartInstance = destroyChart(modChartInstance);
+    const ctx = document.getElementById('modChart').getContext('2d');
+
+    modChartInstance = new Chart(ctx, {
+      data: {
+        datasets: [
+          {
+            // Histograma como barras
+            type: 'bar',
+            label: 'Histograma (densidad empírica)',
+            data: hist.centers.map((x, i) => ({ x, y: hist.densities[i] })),
+            backgroundColor: 'rgba(59,130,246,0.4)',
+            borderColor:     'rgba(59,130,246,0.8)',
+            borderWidth: 1,
+            barPercentage: 1.0,
+            categoryPercentage: 1.0,
+            order: 2
+          },
+          {
+            // Curva PDF teórica
+            type: 'line',
+            label: 'PDF teórica ajustada',
+            data: pdfXs.map((x, i) => ({ x, y: pdfYs[i] })),
+            borderColor: '#8b5cf6',
+            borderWidth: 2.5,
+            pointRadius: 0,
+            fill: false,
+            tension: 0.3,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 400 },
+        plugins: {
+          legend: {
+            labels: { color: labelColor, font: { size: 12 }, usePointStyle: true }
+          },
+          tooltip: {
+            callbacks: {
+              label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(5)}`
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            title: { display: true, text: 'x', color: labelColor },
+            grid: { color: gridColor },
+            ticks: { color: labelColor, maxTicksLimit: 10 }
+          },
+          y: {
+            title: { display: true, text: 'Densidad', color: labelColor },
+            grid: { color: gridColor },
+            ticks: { color: labelColor },
+            min: 0
+          }
+        }
+      }
+    });
+
+    // ── Mostrar interpretación ─────────────────────────────────────
+    const interpEl = document.getElementById('modInterpretation');
+    interpEl.classList.remove('hidden');
+    document.getElementById('modInterpretationContent').innerHTML =
+      generateInterpretation(dist, data, params, distObj);
+  }
+
+  // ─────────────────────────────────────────────────────────────────
+  // INICIALIZACIÓN
+  // ─────────────────────────────────────────────────────────────────
+
+  window.addEventListener('DOMContentLoaded', () => {
+    // Construir parámetros iniciales para la distribución Uniforme
+    onSimDistChange();
+  });
+  </script>
+</body>
+</html>
